@@ -247,6 +247,27 @@ impl RoutingShard {
         self.topic_index.insert(session_id, filter);
         Ok(())
     }
+
+    pub fn publish(
+        &self,
+        sender_id: SessionId,
+        publication: Publication,
+    ) -> Result<Vec<Delivery>, UnknownSession> {
+        if !self.has_session(sender_id) {
+            return Err(UnknownSession);
+        }
+        let recipients = self.matching(&publication.topic);
+        let shared_publication = Arc::new(publication);
+        let mut deliveries = Vec::with_capacity(recipients.len());
+        for recipient in recipients {
+            let delivery = Delivery {
+                recipient,
+                publication: Arc::clone(&shared_publication),
+            };
+            deliveries.push(delivery);
+        }
+        Ok(deliveries)
+    }
 }
 
 #[cfg(test)]
