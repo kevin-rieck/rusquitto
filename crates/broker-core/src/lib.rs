@@ -783,6 +783,17 @@ mod tests {
     }
 
     #[test]
+    fn unknown_session_cannot_publish() {
+        let shard = RoutingShard::new();
+        let publication = Publication {
+            payload: b"21".to_vec(),
+            topic: TopicName::try_from("sensors/temp").unwrap(),
+        };
+        let result = shard.publish(SessionId(42), publication);
+        assert_eq!(result.unwrap_err(), UnknownSession);
+    }
+
+    #[test]
     fn publishing_shares_one_publication_between_recipients() {
         let mut shard = RoutingShard::new();
         let sub_1 = shard.open_session();
