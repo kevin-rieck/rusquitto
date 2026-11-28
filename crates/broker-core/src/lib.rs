@@ -217,6 +217,7 @@ impl RoutingShard {
     pub fn close_session(&mut self, session_id: SessionId) {
         self.registered_sessions
             .retain(|session| *session != session_id);
+        self.topic_index.clear(session_id);
     }
 
     pub fn matching(&self, topic: &TopicName) -> Vec<SessionId> {
@@ -709,6 +710,33 @@ mod tests {
         assert_eq!(shard.subscribe(session_1, filter_1), Ok(()));
         assert_eq!(shard.matching(&topic_1), vec![session_1]);
     }
+
+    #[test]
+    fn closing_session_removes_all_its_subscriptions() {
+        let mut shard = RoutingShard::new();
+        let session_a = shard.open_session();
+        let session_b = shard.open_session();
+        let temp_filter_a = TopicFilter::try_from("sensors/temp").unwrap();
+        let hum_filter = TopicFilter::try_from("sensors/humidity").unwrap();
+        let temp_filter_b = TopicFilter::try_from("sensors/temp").unwrap();
+        let temp_topic = TopicName::try_from("sensors/temp").unwrap();
+        let hum_topic = TopicName::try_from("sensors/humidity").unwrap();
+
+        shard.subscribe(session_a, temp_filter_a).unwrap();
+        shard.subscribe(session_a, hum_filter).unwrap();
+        shard.subscribe(session_b, temp_filter_b).unwrap();
+
+        assert_eq!(shard.matching(&temp_topic), vec![session_a, session_b]);
+        assert_eq!(shard.matching(&hum_topic), vec![session_a]);
+
+        shard.close_session(session_a);
+
+        assert!(!shard.has_session(session_a));
+        assert!(shard.has_session(session_b));
+        assert_eq!(shard.matching(&temp_topic), vec![session_b]);
+        assert_eq!(shard.matching(&hum_topic), vec![]);
+    }
+
     proptest! {
         #[test]
         fn index_agrees_with_filter_for_generated_topics(
