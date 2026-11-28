@@ -805,6 +805,9 @@ mod tests {
         let payload_1 = b"21".to_vec();
 
         shard.subscribe(sub_1, filter_1).unwrap();
+        shard
+            .subscribe(sub_1, TopicFilter::try_from("sensors/#").unwrap())
+            .unwrap();
         shard.subscribe(sub_2, filter_2).unwrap();
         let publication = Publication {
             topic: topic_1,
