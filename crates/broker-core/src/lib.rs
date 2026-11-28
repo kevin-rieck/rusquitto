@@ -241,6 +241,7 @@ impl RoutingShard {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    use std::sync::Arc;
 
     #[test]
     fn valid_topic_name_is_accepted() {
@@ -746,6 +747,49 @@ mod tests {
             shard.matching(&TopicName::try_from("sensors/temp").unwrap()),
             vec![]
         );
+    }
+
+    #[test]
+    fn publishing_shares_one_publication_between_recipients() {
+        let mut shard = RoutingShard::new();
+        let sub_1 = shard.open_session();
+        let sub_2 = shard.open_session();
+        let pub_1 = shard.open_session();
+        let filter_1 = TopicFilter::try_from("sensors/temp").unwrap();
+        let filter_2 = TopicFilter::try_from("sensors/+").unwrap();
+        let topic_1 = TopicName::try_from("sensors/temp").unwrap();
+        let payload_1 = b"21".to_vec();
+
+        shard.subscribe(sub_1, filter_1).unwrap();
+        shard.subscribe(sub_2, filter_2).unwrap();
+        let publication = Publication {
+            topic: topic_1,
+            payload: payload_1,
+        };
+        let deliveries = shard.publish(pub_1, publication).unwrap();
+
+        assert_eq!(deliveries.len(), 2);
+        assert!(
+            deliveries
+                .iter()
+                .any(|delivery| delivery.recipient == sub_1)
+        );
+        assert!(
+            deliveries
+                .iter()
+                .any(|delivery| delivery.recipient == sub_2)
+        );
+        assert!(Arc::ptr_eq(
+            &deliveries[0].publication,
+            &deliveries[1].publication
+        ));
+
+        let expected_topic = TopicName::try_from("sensors/temp").unwrap();
+
+        for delivery in &deliveries {
+            assert_eq!(delivery.publication.topic, expected_topic);
+            assert_eq!(delivery.publication.payload.as_slice(), b"21");
+        }
     }
 
     proptest! {
