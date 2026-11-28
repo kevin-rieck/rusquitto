@@ -737,6 +737,17 @@ mod tests {
         assert_eq!(shard.matching(&hum_topic), vec![]);
     }
 
+    #[test]
+    fn unknown_session_cannot_subscribe() {
+        let mut shard = RoutingShard::new();
+        let result = shard.subscribe(SessionId(42), TopicFilter::try_from("sensors/+").unwrap());
+        assert_eq!(result, Err(UnknownSession));
+        assert_eq!(
+            shard.matching(&TopicName::try_from("sensors/temp").unwrap()),
+            vec![]
+        );
+    }
+
     proptest! {
         #[test]
         fn index_agrees_with_filter_for_generated_topics(
