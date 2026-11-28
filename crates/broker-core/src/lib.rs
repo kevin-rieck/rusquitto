@@ -836,6 +836,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn publishing_without_matches_returns_no_deliveries() {
+        let mut shard = RoutingShard::new();
+        let publisher = shard.open_session();
+        let subscriber = shard.open_session();
+        shard
+            .subscribe(subscriber, TopicFilter::try_from("other/#").unwrap())
+            .unwrap();
+        let publication = Publication {
+            topic: TopicName::try_from("sensors/temp").unwrap(),
+            payload: b"21".to_vec(),
+        };
+        let deliveries = shard.publish(publisher, publication).unwrap();
+        assert!(deliveries.is_empty());
+    }
+
     proptest! {
         #[test]
         fn index_agrees_with_filter_for_generated_topics(
