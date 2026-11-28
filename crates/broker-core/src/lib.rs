@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 #[derive(Debug, PartialEq)]
 pub struct TopicName(String);
@@ -34,6 +34,18 @@ pub struct RoutingShard {
     registered_sessions: Vec<SessionId>,
     next_id: u64,
     topic_index: TopicIndex,
+}
+
+#[derive(Debug)]
+pub struct Publication {
+    pub topic: TopicName,
+    pub payload: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct Delivery {
+    pub recipient: SessionId,
+    pub publication: Arc<Publication>,
 }
 
 impl TryFrom<&str> for TopicName {
