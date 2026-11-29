@@ -5,4 +5,4 @@ edition = "2024"
 
 [dependencies]
 mqtt-codec = { path = "../mqtt-codec" }
-tokio = { version = "1.54.1", features = ["sync"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync"] }
