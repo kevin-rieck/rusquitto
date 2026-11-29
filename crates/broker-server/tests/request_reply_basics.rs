@@ -33,3 +33,22 @@ async fn worker_handles_multiple_requests_then_stops() {
     drop(r_sender);
     handle.await.unwrap();
 }
+
+#[tokio::test]
+async fn abandoned_reply_does_not_stop_worker() {
+    let (request_sender, mut request_receiver) = mpsc::channel::<(u32, oneshot::Sender<u32>)>(2);
+    let (o_sender_1, o_receiver_1) = oneshot::channel::<u32>();
+    let (o_sender_2, o_receiver_2) = oneshot::channel::<u32>();
+    drop(o_receiver_1);
+    request_sender.try_send((21, o_sender_1)).unwrap();
+    request_sender.try_send((10, o_sender_2)).unwrap();
+    drop(request_sender);
+    let handle = tokio::spawn(async move {
+        while let Some(request) = request_receiver.recv().await {
+            let (received, reply_sender) = request;
+            let _ = reply_sender.send(received * 2);
+        }
+    });
+    assert_eq!(o_receiver_2.await.unwrap(), 20);
+    handle.await.unwrap();
+}
