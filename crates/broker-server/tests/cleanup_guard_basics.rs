@@ -1,5 +1,6 @@
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TryRecvError;
+use tokio::sync::oneshot;
 
 struct CleanupGuard {
     value: u32,
@@ -46,4 +47,25 @@ fn disarmed_guard_does_not_send() {
     assert_eq!(sender.capacity(), 1);
     drop(guard);
     assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
+}
+
+#[tokio::test]
+async fn aborting_task_drops_cleanup_guard() {
+    let (sender, mut receiver) = mpsc::channel::<u32>(1);
+    let (ready_tx, ready_rx) = oneshot::channel::<()>();
+    let handle = tokio::spawn(async move {
+        let permit = sender.try_reserve_owned().unwrap();
+        let _guard = CleanupGuard {
+            value: 10,
+            permit: Some(permit),
+        };
+        ready_tx.send(()).unwrap();
+        std::future::pending::<()>().await;
+    });
+    ready_rx.await.unwrap();
+    assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
+    handle.abort();
+    let join_error = handle.await.unwrap_err();
+    assert!(join_error.is_cancelled());
+    assert_eq!(receiver.try_recv(), Ok(10));
 }
