@@ -7,8 +7,8 @@ struct CleanupGuard {
 
 impl Drop for CleanupGuard {
     fn drop(&mut self) {
-        if let Some(item) = self.permit.take() {
-            item.send(self.value);
+        if let Some(permit) = self.permit.take() {
+            permit.send(self.value);
         }
     }
 }
