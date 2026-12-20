@@ -1,4 +1,5 @@
 use tokio::sync::mpsc;
+use tokio::sync::mpsc::error::TryRecvError;
 
 struct CleanupGuard {
     value: u32,
@@ -13,6 +14,12 @@ impl Drop for CleanupGuard {
     }
 }
 
+impl CleanupGuard {
+    fn disarm(&mut self) {
+        self.permit.take();
+    }
+}
+
 #[test]
 fn dropping_guard_sends_reserved_value() {
     let (sender, mut receiver) = mpsc::channel::<u32>(1);
@@ -24,4 +31,19 @@ fn dropping_guard_sends_reserved_value() {
     assert!(receiver.is_empty());
     drop(guard);
     assert_eq!(receiver.try_recv(), Ok(10));
+}
+
+#[test]
+fn disarmed_guard_does_not_send() {
+    let (sender, mut receiver) = mpsc::channel::<u32>(1);
+    let permit = sender.clone().try_reserve_owned().unwrap();
+    let mut guard = CleanupGuard {
+        value: 10,
+        permit: Some(permit),
+    };
+    assert_eq!(sender.capacity(), 0);
+    guard.disarm();
+    assert_eq!(sender.capacity(), 1);
+    drop(guard);
+    assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
 }
