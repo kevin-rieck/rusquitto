@@ -68,6 +68,7 @@ dependencies = [
 name = "broker-server"
 version = "0.1.0"
 dependencies = [
+ "broker-core",
  "mqtt-codec",
  "tokio",
 ]

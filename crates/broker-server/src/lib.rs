@@ -1,4 +1,6 @@
+use broker_core::{RoutingShard, SessionId};
 use mqtt_codec::{DecodeError, Packet, decode_packet, encode_connack, encode_pingresp};
+use tokio::sync::{mpsc, oneshot};
 
 #[derive(Debug, PartialEq)]
 pub enum ConnectionState {
@@ -25,6 +27,23 @@ pub enum ProtocolError {
 pub enum AdapterError {
     Decode(DecodeError),
     Protocol(ProtocolError),
+}
+
+#[derive(Debug)]
+pub enum BrokerCommand {
+    OpenSession { reply: oneshot::Sender<SessionId> },
+}
+
+pub async fn run_routing_worker(mut receiver: mpsc::Receiver<BrokerCommand>) {
+    let mut shard = RoutingShard::new();
+    while let Some(command) = receiver.recv().await {
+        match command {
+            BrokerCommand::OpenSession { reply } => {
+                let session_id = shard.open_session();
+                let _ = reply.send(session_id);
+            }
+        }
+    }
 }
 
 pub fn handle_packet(
