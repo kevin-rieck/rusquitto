@@ -41,7 +41,9 @@ pub async fn run_routing_worker(mut receiver: mpsc::Receiver<BrokerCommand>) {
         match command {
             BrokerCommand::OpenSession { reply } => {
                 let session_id = shard.open_session();
-                let _ = reply.send(session_id);
+                if let Err(session_id) = reply.send(session_id) {
+                    shard.close_session(session_id);
+                }
             }
             BrokerCommand::SessionCount { reply } => {
                 let _ = reply.send(shard.session_count());
