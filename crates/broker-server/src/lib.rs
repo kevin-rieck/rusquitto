@@ -33,6 +33,7 @@ pub enum AdapterError {
 pub enum BrokerCommand {
     OpenSession { reply: oneshot::Sender<SessionId> },
     SessionCount { reply: oneshot::Sender<usize> },
+    CloseSession { session_id: SessionId },
 }
 
 pub async fn run_routing_worker(mut receiver: mpsc::Receiver<BrokerCommand>) {
@@ -48,6 +49,7 @@ pub async fn run_routing_worker(mut receiver: mpsc::Receiver<BrokerCommand>) {
             BrokerCommand::SessionCount { reply } => {
                 let _ = reply.send(shard.session_count());
             }
+            BrokerCommand::CloseSession { session_id } => shard.close_session(session_id),
         }
     }
 }
