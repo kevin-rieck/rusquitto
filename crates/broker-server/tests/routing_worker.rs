@@ -12,3 +12,26 @@ async fn opening_session_returns_session_id() {
     drop(sender);
     worker.await.unwrap();
 }
+
+#[tokio::test]
+async fn abandoned_session_reply_removes_session() {
+    let (sender, receiver) = mpsc::channel(1);
+    let worker = tokio::spawn(run_routing_worker(receiver));
+    let (id_sender, id_receiver) = oneshot::channel();
+    drop(id_receiver);
+    sender
+        .send(BrokerCommand::OpenSession { reply: id_sender })
+        .await
+        .unwrap();
+    let (count_sender, count_receiver) = oneshot::channel();
+    sender
+        .send(BrokerCommand::SessionCount {
+            reply: count_sender,
+        })
+        .await
+        .unwrap();
+    let count = count_receiver.await.unwrap();
+    assert_eq!(count, 0);
+    drop(sender);
+    worker.await.unwrap();
+}
