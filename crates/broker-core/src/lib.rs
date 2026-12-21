@@ -268,6 +268,10 @@ impl RoutingShard {
         }
         Ok(deliveries)
     }
+
+    pub fn session_count(&self) -> usize {
+        self.registered_sessions.len()
+    }
 }
 
 #[cfg(test)]
